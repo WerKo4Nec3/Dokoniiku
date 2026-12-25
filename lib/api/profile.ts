@@ -1,4 +1,4 @@
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { deleteField, doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { TabibitoProfile } from "@/types";
 
@@ -21,7 +21,15 @@ export async function saveProfile(uid: string, profile: TabibitoProfile) {
   if (!ref) return;
   await setDoc(
     ref,
-    { ...profile, updatedAt: serverTimestamp() },
+    {
+      ...profile,
+      // Emptied fields have to be removed: a merge skips undefined ones, and
+      // the old text would stay.
+      displayName: profile.displayName ?? deleteField(),
+      bio: profile.bio ?? deleteField(),
+      avatarEmoji: profile.avatarEmoji ?? deleteField(),
+      updatedAt: serverTimestamp(),
+    },
     { merge: true },
   );
 }

@@ -70,8 +70,8 @@ async function search(params: Record<string, string>): Promise<Shop[]> {
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const lat = Number(searchParams.get("lat"));
-  const lon = Number(searchParams.get("lon"));
+  const lat = Number(searchParams.get("lat") || NaN);
+  const lon = Number(searchParams.get("lon") || NaN);
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
     return Response.json({ source: null, places: [] }, { status: 400 });
   }

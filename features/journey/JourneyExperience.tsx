@@ -44,7 +44,7 @@ import {
   createLucideIcon,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { DEFAULT_START, prefectures } from "@/data/prefectures";
 import { startPointPresets } from "@/data/startPoints";
 import { useAuth } from "@/lib/auth/AuthProvider";
@@ -153,6 +153,7 @@ import {
   VideosCard,
 } from "./PlaceSections";
 import { JourneySkeleton } from "./JourneySkeleton";
+import { useStageHistory, type Stage } from "./useStageHistory";
 
 // Leaflet touches `window`, so load the interactive map client-side only.
 const PlaceMap = dynamic(() => import("./PlaceMap"), {
@@ -174,14 +175,6 @@ const ShuffleMap = dynamic(() => import("./ShuffleMap"), {
   ),
 });
 
-type Stage =
-  | "landing"
-  | "mode"
-  | "direction"
-  | "prefecture"
-  | "shuffle"
-  | "loading"
-  | "result";
 type JourneyMode = "surprise" | "custom";
 type TripLengthId = "day" | "one-night" | "two-night";
 
@@ -410,9 +403,22 @@ const aiEnabled = process.env.NEXT_PUBLIC_GEMINI_ENABLED === "true";
 const reasonTexts = [
   "今日は少しだけ遠くへ。景色が変わると、気分もちゃんと切り替わるよ。",
   "予定を詰めすぎない旅にぴったり。寄り道の時間も残しておこう。",
-  "自然と歴史をどちらも味わえる場所。歩きやすい靴で行こう。",
   "朝のうちに出発すれば、のんびり過ごしても余裕がありそう。",
 ];
+const NATURE_HISTORY_REASON = "自然と歴史をどちらも味わえる場所。歩きやすい靴で行こう。";
+
+// One line per trip, and the same one every time the page redraws.
+function reasonFor(journey: JourneyResult): string {
+  const { categories } = journey.destination;
+  const fitting =
+    categories.includes("nature") &&
+    (categories.includes("history") || categories.includes("shrine"))
+      ? [...reasonTexts, NATURE_HISTORY_REASON]
+      : reasonTexts;
+  let hash = 0;
+  for (const char of journey.id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return fitting[hash % fitting.length];
+}
 
 function WeatherIcon({ weather }: { weather: WeatherInfo }) {
   const icons = {
@@ -565,6 +571,38 @@ export function JourneyExperience() {
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [stage]);
 
+  // Everything that finishes later (searches, the reveal, the spinning
+  // needle) remembers this number and gives up once it has moved on: the
+  // traveller went back or home meanwhile.
+  const flow = useRef(0);
+  const cancelFlow = useCallback(() => {
+    flow.current += 1;
+    setSelecting(false);
+    setScouting(false);
+  }, []);
+
+  const goHome = useCallback(() => {
+    cancelFlow();
+    setStage("landing");
+    setDirection(null);
+    setPrefecture(null);
+    setJourney(null);
+    setNotice(null);
+    setFilterNotice(null);
+    setShufflePool(null);
+    setShuffleOptions([]);
+  }, [cancelFlow]);
+
+  // The phone's back button walks through the steps instead of leaving.
+  const enterFromOutside = useStageHistory(stage, (target) => {
+    cancelFlow();
+    if (target === "result" && !journey) return false;
+    if ((target === "prefecture" || target === "shuffle") && !prefecture) return false;
+    if (target === "shuffle" && !shuffleOptions.length) return false;
+    setStage(target);
+    return true;
+  });
+
   // The scene is picked on the client (random per session), then fades in.
   useEffect(() => {
     const timer = window.setTimeout(() => setScene(sessionScene()), 0);
@@ -600,20 +638,9 @@ export function JourneyExperience() {
   // The header logo taps back to the very start even when we're already on
   // "/" (where a same-route link wouldn't reset our internal stage).
   useEffect(() => {
-    function goHome() {
-      setStage("landing");
-      setDirection(null);
-      setPrefecture(null);
-      setJourney(null);
-      setNotice(null);
-      setFilterNotice(null);
-      setSelecting(false);
-      setShufflePool(null);
-      setShuffleOptions([]);
-    }
     window.addEventListener("dokoniiku:go-home", goHome);
     return () => window.removeEventListener("dokoniiku:go-home", goHome);
-  }, []);
+  }, [goHome]);
 
   // A saved card clicked on /saved hands the journey over via
   // sessionStorage; reopen it here as the full result view.
@@ -628,13 +655,16 @@ export function JourneyExperience() {
         setDirection(item.direction);
         setPrefecture(item.prefecture);
         setJourney(item);
+        // From the travel notebook (saved already), not a friend's card.
+        if ("savedAt" in item) setSavedJourneyId(item.id);
+        enterFromOutside();
         setStage("result");
       } catch {
         // corrupt handoff — stay on the landing
       }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [enterFromOutside]);
 
   // A quest-board spot hands a destination over via sessionStorage; run the
   // usual reveal → result flow for it.
@@ -648,6 +678,7 @@ export function JourneyExperience() {
         const target = prefectures.find((item) => item.id === destination?.prefectureId);
         if (!destination?.name || !target) return;
         const towards = directionTowards(start, destination);
+        enterFromOutside();
         setDirection(towards);
         setPrefecture(target);
         void finalizePlan({ destination, transport: "train" }, false, undefined, {
@@ -798,22 +829,12 @@ export function JourneyExperience() {
     // Start looking around while the needle spins.
     if (journeyMode === "custom" && reach <= SCOUT_MAX_REACH_KM) void scoutAround();
 
+    const run = flow.current;
     window.setTimeout(() => {
+      if (run !== flow.current) return;
       setDirection(pickDirection());
       setSelecting(false);
     }, 1400);
-  }
-
-  function returnToStart() {
-    setStage("landing");
-    setDirection(null);
-    setPrefecture(null);
-    setJourney(null);
-    setNotice(null);
-    setFilterNotice(null);
-    setSelecting(false);
-    setShufflePool(null);
-    setShuffleOptions([]);
   }
 
   // Every place within reach in the prefectures around the start.
@@ -865,8 +886,10 @@ export function JourneyExperience() {
   async function choosePrefecture(exclude?: string) {
     if (!direction || scouting) return;
     if (journeyMode === "custom" && reach <= SCOUT_MAX_REACH_KM) {
+      const run = flow.current;
       setScouting(true);
       const scouted = await scoutPrefecture(direction, exclude).catch(() => null);
+      if (run !== flow.current) return;
       setScouting(false);
       if (scouted) {
         setPrefecture(scouted.prefecture);
@@ -924,10 +947,12 @@ export function JourneyExperience() {
     setNotice(null);
     setFilterNotice(null);
 
+    const run = flow.current;
     const near = nearFilter;
     const places = await getAttractionsByPrefecture(prefecture, selectedCategories, near);
     // Drop places the community disliked (and ones you 👎'd yourself).
     const excluded = await getExcludedPlaceIds(user?.uid);
+    if (run !== flow.current) return null;
     let candidates = places.data.filter((place) => !excluded.has(place.id));
     // "近場": stay within a day trip even in a big prefecture.
     if (journeyMode === "surprise" && scope === "nearby") {
@@ -1007,6 +1032,7 @@ export function JourneyExperience() {
     const direction = context?.direction ?? currentDirection;
     const prefecture = context?.prefecture ?? currentPrefecture;
     if (!direction || !prefecture) return;
+    const run = (flow.current += 1);
     setStage("loading");
     setRevealTarget({
       latitude: plan.destination.latitude,
@@ -1084,6 +1110,7 @@ export function JourneyExperience() {
       landed.then(() => pause(1100)),
       pause(Math.max(0, 7000 - (nowMs() - startedAt))),
     ]);
+    if (run !== flow.current) return;
     revealLanded.current = null;
 
     const result: JourneyResult = {
@@ -1115,7 +1142,10 @@ export function JourneyExperience() {
     // and synced to the account when signed in.
     pushRecentJourney(result);
     if (user) {
-      const base = cloudRecent ?? [];
+      // A trip started right on arrival (a quest) gets here before the
+      // account's list was loaded; saving over it would drop the rest.
+      const base = cloudRecent ?? (await fetchRecentForUser(user.uid).catch(() => null));
+      if (!base) return;
       const nextRecent = [
         result,
         ...base.filter((item) => item.id !== result.id),
@@ -1154,9 +1184,12 @@ export function JourneyExperience() {
     try {
       const built = await buildPlans();
       if (!built) return;
+      const run = flow.current;
       photoCache.current = new Map();
+      const hand = await dealHand(built.plans);
+      if (run !== flow.current) return;
       setShufflePool(built);
-      setShuffleOptions(await dealHand(built.plans));
+      setShuffleOptions(hand);
       setStage("shuffle");
     } finally {
       setDealing(false);
@@ -1205,8 +1238,10 @@ export function JourneyExperience() {
     if (!shufflePool || dealing) return;
     setDealing(true);
     try {
+      const run = flow.current;
       const shown = new Set(shuffleOptions.map((plan) => plan.destination.id));
-      setShuffleOptions(await dealHand(shufflePool.plans, shown));
+      const hand = await dealHand(shufflePool.plans, shown);
+      if (run === flow.current) setShuffleOptions(hand);
     } finally {
       setDealing(false);
     }
@@ -1219,6 +1254,7 @@ export function JourneyExperience() {
 
   async function handleAskAi() {
     if (!journey || aiLoading) return;
+    const run = flow.current;
     setAiLoading(true);
     setAiText(null);
     try {
@@ -1232,13 +1268,14 @@ export function JourneyExperience() {
         }),
       });
       const data = await response.json();
+      if (run !== flow.current) return; // another place is on screen now
       setAiText(
         response.ok && data.text
           ? (data.text as string)
           : "AIの情報を取得できませんでした。少し時間をおいて試してみてね。",
       );
     } catch {
-      setAiText("AIの情報を取得できませんでした。少し時間をおいて試してみてね。");
+      if (run === flow.current) setAiText("AIの情報を取得できませんでした。少し時間をおいて試してみてね。");
     } finally {
       setAiLoading(false);
     }
@@ -1256,6 +1293,7 @@ export function JourneyExperience() {
   }
 
   function viewRecent(item: JourneyResult) {
+    cancelFlow();
     setDirection(item.direction);
     setPrefecture(item.prefecture);
     setJourney(item);
@@ -1330,6 +1368,7 @@ export function JourneyExperience() {
 
   async function handleAskPlan() {
     if (!journey || aiPlanLoading) return;
+    const run = flow.current;
     setAiPlanLoading(true);
     setAiPlan(null);
     try {
@@ -1348,13 +1387,14 @@ export function JourneyExperience() {
         }),
       });
       const data = await response.json();
+      if (run !== flow.current) return;
       setAiPlan(
         response.ok && data.text
           ? (data.text as string)
           : "プランを作れませんでした。少し時間をおいて試してみてね。",
       );
     } catch {
-      setAiPlan("プランを作れませんでした。少し時間をおいて試してみてね。");
+      if (run === flow.current) setAiPlan("プランを作れませんでした。少し時間をおいて試してみてね。");
     } finally {
       setAiPlanLoading(false);
     }
@@ -2037,7 +2077,10 @@ export function JourneyExperience() {
               </div>
               <button
                 type="button"
-                onClick={() => setStage("mode")}
+                onClick={() => {
+                  cancelFlow();
+                  setStage("mode");
+                }}
                 className="mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-[color:var(--muted)] transition hover:text-[color:var(--foreground)]"
               >
                 <ArrowLeft size={13} />
@@ -2159,7 +2202,7 @@ export function JourneyExperience() {
                 </div>
                 <button
                   type="button"
-                  onClick={returnToStart}
+                  onClick={goHome}
                   className="mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-[color:var(--muted)] transition hover:text-[color:var(--foreground)]"
                 >
                   <House size={13} />
@@ -2245,6 +2288,7 @@ export function JourneyExperience() {
                     )}
                     <DifficultyBadge
                       difficulty={difficulty}
+                      onPhoto
                       className="absolute right-2 top-2 shadow-sm"
                     />
                     <span
@@ -2297,7 +2341,7 @@ export function JourneyExperience() {
               </ActionButton>
               <button
                 type="button"
-                onClick={returnToStart}
+                onClick={goHome}
                 className="inline-flex items-center justify-center gap-1.5 text-sm font-bold text-[color:var(--muted)] transition hover:text-[color:var(--foreground)]"
               >
                 <House size={15} />
@@ -2808,7 +2852,7 @@ export function JourneyExperience() {
                     タビのおすすめ理由
                   </p>
                   <p className="mt-2 text-sm font-bold leading-6">
-                    {randomItem(reasonTexts)}
+                    {reasonFor(journey)}
                   </p>
                 </div>
               </div>
@@ -2887,7 +2931,7 @@ export function JourneyExperience() {
               </ActionButton>
               <button
                 type="button"
-                onClick={returnToStart}
+                onClick={goHome}
                 className="inline-flex items-center justify-center gap-1.5 text-sm font-bold text-[color:var(--muted)] transition hover:text-[color:var(--foreground)]"
               >
                 <House size={15} />

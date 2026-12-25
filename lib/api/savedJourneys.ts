@@ -13,6 +13,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { plainJourney } from "@/lib/journey";
 import { notifyJourneysChanged } from "@/lib/journeyEvents";
 import { fixJourneyPhotos } from "@/lib/photos";
 import type { JourneyResult, PlaceStatus, SavedJourney } from "@/types";
@@ -24,13 +25,15 @@ function journeysCollection(uid: string) {
   return collection(db, "users", uid, "journeys");
 }
 
-// Every generated journey is saved under the signed-in user's account.
+// Save a trip to the account. Merged, so saving one that is already there
+// (reopened from the recent list, say) keeps its status, date and record.
 export async function saveJourneyForUser(uid: string, journey: JourneyResult) {
   if (!db) return;
-  await setDoc(doc(db, "users", uid, "journeys", journey.id), {
-    ...journey,
-    savedAt: serverTimestamp(),
-  });
+  await setDoc(
+    doc(db, "users", uid, "journeys", journey.id),
+    { ...plainJourney(journey), savedAt: serverTimestamp() },
+    { merge: true },
+  );
   notifyJourneysChanged();
 }
 

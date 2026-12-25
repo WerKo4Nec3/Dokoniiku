@@ -5,8 +5,8 @@ import { computeAround } from "@/lib/api/around";
 // block. Coordinates are rounded (~11 m) so repeat visits share the CDN cache.
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const lat = Number(searchParams.get("lat"));
-  const lon = Number(searchParams.get("lon"));
+  const lat = Number(searchParams.get("lat") || NaN);
+  const lon = Number(searchParams.get("lon") || NaN);
   const name = (searchParams.get("name") ?? "").trim().slice(0, 80) || undefined;
   if (
     !Number.isFinite(lat) ||

@@ -27,6 +27,16 @@ export function parseRecentSnapshot(snapshot: string): JourneyResult[] {
   }
 }
 
+export function clearRecentJourneys() {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // storage blocked — nothing kept anyway
+  }
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
 // Keep the last few generated journeys locally, newest first, capped.
 export function pushRecentJourney(journey: JourneyResult) {
   if (typeof window === "undefined") return;

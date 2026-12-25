@@ -395,6 +395,10 @@ async function loadAttractions(
     }
     throw new Error("No attractions returned");
   } catch {
+    // Wikipedia is unreachable: the OpenStreetMap places the app ships with
+    // still make a real choice. Not cached, so the next try asks again.
+    const local = await loadLocalPlaces(prefecture, categories, near).catch(() => []);
+    if (local.length || near) return { data: local, provider: "live" };
     return {
       data: [getFallback(prefecture)],
       provider: "mock",
@@ -433,6 +437,19 @@ function loadOsm(layer: "onsen" | "sights", prefecture: Prefecture): Promise<Osm
     });
   osmFiles.set(key, request);
   return request;
+}
+
+async function loadLocalPlaces(
+  prefecture: Prefecture,
+  categories: DestinationCategory[],
+  near?: NearFilter,
+): Promise<Destination[]> {
+  const genres = categories.length ? categories : allGenres;
+  const [onsen, sights] = await Promise.all([
+    genres.includes("hot-spring") ? loadOsm("onsen", prefecture) : [],
+    genres.some((genre) => genre !== "hot-spring") ? loadOsm("sights", prefecture) : [],
+  ]);
+  return mergeSights(mergeOnsen([], onsen, prefecture, near), sights, genres, prefecture, near);
 }
 
 const osmNotes: Partial<Record<DestinationCategory, string>> = {

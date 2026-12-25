@@ -76,6 +76,7 @@ export default function MeetupPage({ params }: { params: Promise<{ id: string }>
   const [messages, setMessages] = useState<GroupMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -136,8 +137,12 @@ export default function MeetupPage({ params }: { params: Promise<{ id: string }>
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
+    setActionError(null);
     try {
       await action();
+    } catch {
+      // Offline, or someone was quicker (the last place, a cancelled event).
+      setActionError("うまくいきませんでした。満員になったか、内容が変わったのかもしれません。");
     } finally {
       setBusy(false);
     }
@@ -290,6 +295,11 @@ export default function MeetupPage({ params }: { params: Promise<{ id: string }>
 
           {/* What you can do here */}
           <div className="mt-4 space-y-2">
+            {actionError && (
+              <p role="alert" className="rounded-2xl bg-vermilion/10 px-4 py-3 text-xs font-bold text-vermilion">
+                {actionError}
+              </p>
+            )}
             {role === "host" && (
               <div className="flex flex-wrap gap-2">
                 <button

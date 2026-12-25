@@ -77,6 +77,9 @@ export function arrivalRadiusKm(journey: JourneyResult): number {
   return wide ? 6 : 3;
 }
 
+// Fixes vaguer than this don't count as "you are here".
+export const MAX_ACCURACY_M = 1500;
+
 export type ArrivalCheck =
   | { kind: "here"; km: number }
   | { kind: "far"; km: number }
@@ -95,6 +98,11 @@ export function checkArrival(journey: JourneyResult): Promise<ArrivalCheck> {
           journey.destination,
         );
         const rounded = Math.round(km * 10) / 10;
+        // A fix this vague (Wi-Fi or IP based) proves nothing either way.
+        if (position.coords.accuracy > MAX_ACCURACY_M) {
+          resolve({ kind: "unknown", reason: "現在地の精度が低くて、確かめられませんでした。" });
+          return;
+        }
         resolve(
           km <= arrivalRadiusKm(journey)
             ? { kind: "here", km: rounded }

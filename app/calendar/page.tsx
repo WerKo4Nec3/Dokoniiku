@@ -47,8 +47,8 @@ export default function CalendarPage() {
   const [drag, setDrag] = useState<DragState | null>(null);
   const [hoverDate, setHoverDate] = useState<string | null>(null);
   const [overRemove, setOverRemove] = useState(false);
-  const movedRef = useRef(false);
-  const startRef = useRef({ x: 0, y: 0 });
+  // A finger is down on this card; it becomes a drag once it moves.
+  const pressed = useRef<{ journey: SavedJourney; x: number; y: number } | null>(null);
 
   const byDate = useMemo(() => {
     const map = new Map<string, SavedJourney[]>();
@@ -102,35 +102,36 @@ export default function CalendarPage() {
     return (event: React.PointerEvent<HTMLElement>) => {
       event.preventDefault();
       (event.target as HTMLElement).setPointerCapture(event.pointerId);
-      movedRef.current = false;
-      startRef.current = { x: event.clientX, y: event.clientY };
-      setDrag({ journey, x: event.clientX, y: event.clientY });
+      pressed.current = { journey, x: event.clientX, y: event.clientY };
     };
   }
 
   function onDragMove(event: React.PointerEvent<HTMLElement>) {
-    if (!drag) return;
-    const dx = event.clientX - startRef.current.x;
-    const dy = event.clientY - startRef.current.y;
-    if (Math.hypot(dx, dy) > 6) movedRef.current = true;
-    setDrag((current) =>
-      current ? { ...current, x: event.clientX, y: event.clientY } : current,
-    );
+    const press = pressed.current;
+    if (!press) return;
+    if (!drag && Math.hypot(event.clientX - press.x, event.clientY - press.y) <= 6) return;
+    setDrag({ journey: press.journey, x: event.clientX, y: event.clientY });
     const under = document.elementFromPoint(event.clientX, event.clientY);
     const cell = under?.closest("[data-drop-date]");
     setHoverDate(cell ? cell.getAttribute("data-drop-date") : null);
     setOverRemove(Boolean(under?.closest("[data-drop-remove]")));
   }
 
-  function onDragEnd(event: React.PointerEvent<HTMLElement>) {
-    if (!drag) return;
-    const journey = drag.journey;
-    const dropDate = hoverDate;
-    const remove = overRemove;
-    const moved = movedRef.current;
+  // The browser took the gesture over (scrolling the strip): nothing dropped.
+  function onDragCancel() {
+    pressed.current = null;
     setDrag(null);
     setHoverDate(null);
     setOverRemove(false);
+  }
+
+  function onDragEnd() {
+    const journey = pressed.current?.journey;
+    if (!journey) return;
+    const dropDate = hoverDate;
+    const remove = overRemove;
+    const moved = drag !== null;
+    onDragCancel();
     if (!moved) {
       // A plain tap opens the card.
       openJourney(journey);
@@ -143,14 +144,21 @@ export default function CalendarPage() {
     if (dropDate && dropDate !== journey.plannedDate) {
       assignDate(journey, dropDate);
     }
-    void event;
   }
 
-  const dragHandlers = (journey: SavedJourney) => ({
+  // In the strip a sideways swipe scrolls and an upward one drags; the
+  // small pictures on the calendar can be dragged any way.
+  const dragHandlers = (journey: SavedJourney, touchAction: "none" | "pan-x" = "none") => ({
     onPointerDown: onDragStart(journey),
     onPointerMove: onDragMove,
     onPointerUp: onDragEnd,
-    style: { touchAction: "none" as const },
+    onPointerCancel: onDragCancel,
+    onKeyDown: (event: React.KeyboardEvent) => {
+      if (event.key === "Enter") openJourney(journey);
+    },
+    role: "button",
+    tabIndex: 0,
+    style: { touchAction },
   });
 
   const todayKey = ymd(today);
@@ -161,7 +169,7 @@ export default function CalendarPage() {
       <CabinetHeader
         eyebrow="スケジュール"
         title="旅のカレンダー"
-        subtitle="下のカードを日付マスへドラッグすると、その日に予定されます。"
+        subtitle="下のカードを上の日付マスへドラッグすると、その日に予定されます。"
         mascot="walking"
         accent="sky"
       />
@@ -409,7 +417,7 @@ export default function CalendarPage() {
                 {strip.map((journey) => (
                   <div
                     key={journey.id}
-                    {...dragHandlers(journey)}
+                    {...dragHandlers(journey, "pan-x")}
                     className="w-24 shrink-0 cursor-grab select-none active:cursor-grabbing"
                   >
                     <div

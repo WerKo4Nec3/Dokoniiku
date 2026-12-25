@@ -381,7 +381,7 @@ export default function TravelPage() {
                           {km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`}
                         </p>
                         <p className="text-xs font-bold text-[color:var(--muted)]">
-                          {transportLabel(journey.transport, journey.transfer)}で約{formatMinutes(etaMinutes(km, journey.transport))}（目安）
+                          {transportLabel(journey.transport, journey.transfer)}で{formatMinutes(etaMinutes(km, journey.transport))}（目安）
                         </p>
                       </>
                     ) : (

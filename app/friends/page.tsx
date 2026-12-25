@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useOpenJourney, useUserJourneys } from "@/lib/hooks/cabinet";
 import { fetchProfile } from "@/lib/api/profile";
 import { saveJourneyForUser } from "@/lib/api/savedJourneys";
+import { plainJourney } from "@/lib/journey";
 import { publicStatsFor } from "@/lib/publicStats";
 import { openAuthDialog } from "@/components/AuthDialog";
 import { CabinetHeader } from "@/components/CabinetHeader";
@@ -13,7 +14,7 @@ import type { JourneyResult, TabibitoProfile } from "@/types";
 export default function FriendsPage() {
   const { enabled, loading, user, journeys, setJourneys } = useUserJourneys();
   const openJourney = useOpenJourney();
-  const [profile, setProfile] = useState<TabibitoProfile | null>(null);
+  const [profile, setProfile] = useState<TabibitoProfile | null | undefined>(undefined);
   const [autoAddCode, setAutoAddCode] = useState<string | null>(null);
 
   // A scanned invite QR opens /friends?add=CODE — pick the code up once.
@@ -32,9 +33,11 @@ export default function FriendsPage() {
     let active = true;
     fetchProfile(user.uid)
       .then((data) => {
-        if (active && data) setProfile(data);
+        if (active) setProfile(data);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setProfile(null);
+      });
     return () => {
       active = false;
     };
@@ -48,7 +51,7 @@ export default function FriendsPage() {
     setJourneys((current) => {
       const base = current ?? [];
       if (base.some((item) => item.id === journey.id)) return current;
-      return [journey, ...base];
+      return [plainJourney(journey), ...base];
     });
   }
 
@@ -90,7 +93,7 @@ export default function FriendsPage() {
           <FriendsPanel
             uid={user.uid}
             profile={profile}
-            fallbackName={user.displayName ?? user.email ?? "旅人"}
+            fallbackName={user.displayName?.trim() || "旅人"}
             stats={stats}
             autoAddCode={autoAddCode}
             onOpenJourney={openJourney}

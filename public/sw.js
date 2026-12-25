@@ -1,7 +1,7 @@
 // Bump on every change to this file: activation deletes older caches.
-const CACHE_NAME = "tabi-compass-v7";
+const CACHE_NAME = "tabi-compass-v8";
 const OFFLINE_URL = "/offline";
-const APP_SHELL = [OFFLINE_URL, "/icon-192.png"];
+const APP_SHELL = [OFFLINE_URL, "/icon-192.png", "/mascot/map.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

@@ -8,7 +8,7 @@ import { isLikelyAttraction } from "@/lib/api/places";
 import { getDestinationSummary } from "@/lib/api/wikipedia";
 import { getWeatherByCoordinates } from "@/lib/api/weather";
 import { notifyJourneysChanged } from "@/lib/journeyEvents";
-import { arrivalRadiusKm } from "@/lib/trips";
+import { arrivalRadiusKm, MAX_ACCURACY_M } from "@/lib/trips";
 import {
   directionTowards,
   estimateBudget,
@@ -31,7 +31,7 @@ import type {
 export type Position = { lat: number; lon: number; accuracy: number };
 
 /** Fixes worse than this (IP/Wi-Fi guesses) can't verify a visit. */
-export const MAX_ACCURACY_M = 1500;
+export { MAX_ACCURACY_M };
 /** Notable places from the map count when you're this close: at the gate,
  * not somewhere in the same neighbourhood. */
 export const PLACE_RADIUS_KM = 0.4;

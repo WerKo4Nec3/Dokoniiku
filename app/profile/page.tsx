@@ -40,12 +40,12 @@ export default function ProfilePage() {
     let active = true;
     fetchProfile(user.uid)
       .then((data) => {
-        if (active && data) setProfile(data);
+        if (!active) return;
+        setProfile(data);
+        setProfileReady(true);
       })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setProfileReady(true);
-      });
+      // Not ready then: publishing an empty profile would wipe the public one.
+      .catch(() => {});
     listFriendProfiles(user.uid)
       .then((items) => {
         if (active) setFriends(items);
@@ -73,7 +73,7 @@ export default function ProfilePage() {
   // your edits here.
   useEffect(() => {
     if (!user || !stats || !profileReady) return;
-    ensurePublicProfile(user.uid, { ...profile, displayName, ...stats }).catch(() => {});
+    ensurePublicProfile(user.uid, { ...profile, displayName, ...stats }, true).catch(() => {});
     // displayName derives from profile/user.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, stats, profile, profileReady]);

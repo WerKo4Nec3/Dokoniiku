@@ -13,14 +13,18 @@ const tierClass: Record<Difficulty, string> = {
 export function DifficultyBadge({
   difficulty,
   className = "",
+  onPhoto = false,
 }: {
   difficulty: Difficulty;
   className?: string;
+  // Solid background: the light tint is unreadable over a picture.
+  onPhoto?: boolean;
 }) {
   const info = difficultyInfo[difficulty];
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black ${tierClass[difficulty]} ${className}`}
+      style={onPhoto && difficulty !== "legendary" ? { backgroundColor: "var(--surface)" } : undefined}
       title={`難易度: ${info.labelJa}`}
     >
       <span aria-hidden>{info.emoji}</span>

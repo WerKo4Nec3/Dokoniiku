@@ -330,12 +330,15 @@ export default function SavedPage() {
                     </span>
                     <DifficultyBadge
                       difficulty={difficulty}
+                      onPhoto
                       className="absolute bottom-3 left-3 shadow-sm"
                     />
                     <span
                       className={`absolute right-3 top-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-black shadow-sm ${
                         placeStatusInfo[statusOf(journey)].className
                       }`}
+                      // Solid on a photo: the tint alone is unreadable there.
+                      style={{ backgroundColor: "var(--surface)" }}
                     >
                       {placeStatusInfo[statusOf(journey)].emoji}{" "}
                       {placeStatusInfo[statusOf(journey)].labelJa}
@@ -353,9 +356,8 @@ export default function SavedPage() {
                         <ShareToFriendButton
                           uid={user.uid}
                           myName={
-                            profile?.displayName ??
-                            user.displayName ??
-                            user.email ??
+                            profile?.displayName?.trim() ||
+                            user.displayName?.trim() ||
                             "旅人"
                           }
                           journey={journey}

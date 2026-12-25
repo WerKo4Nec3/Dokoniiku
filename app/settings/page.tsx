@@ -43,6 +43,10 @@ export default function SettingsPage() {
   useEffect(() => {
     setTheme(currentTheme());
     setPalette(localStorage.getItem("tabi-compass:palette") ?? "default");
+    // The header's sun/moon button changes it too.
+    const onThemeChange = () => setTheme(currentTheme());
+    window.addEventListener(THEME_EVENT, onThemeChange);
+    return () => window.removeEventListener(THEME_EVENT, onThemeChange);
   }, []);
 
   function applyTheme(mode: ThemeMode) {

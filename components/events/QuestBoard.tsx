@@ -27,6 +27,8 @@ import { googleMapsSearchUrl, haversineDistanceKm } from "@/lib/utils/travel";
 import type { Destination, SavedJourney } from "@/types";
 
 const ACCEPTED_KEY = "tabi-compass:accepted-quests";
+// An upcoming quest closer than this is "まもなく".
+const SOON_DAYS = 30;
 const prefName = new Map(prefectures.map((p) => [p.id, p.nameJa]));
 const md = (date: Date) => `${date.getMonth() + 1}/${date.getDate()}`;
 
@@ -77,7 +79,7 @@ function SpotImage({ spot }: { spot: EventSpot }) {
   const src = spot.image ? normalizePhotoUrl(spot.image) : found ? normalizePhotoUrl(found) : null;
   if (!src) return null;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" />;
+  return <img src={src} alt="" loading="lazy" className="relative h-full w-full object-cover" />;
 }
 
 function rotation(index: number) {
@@ -132,6 +134,12 @@ export function QuestBoard({ journeys }: { journeys: SavedJourney[] | null }) {
 
   if (!now) return <div className="quest-frame mt-6 h-96 animate-pulse" />;
   const open = TRAVEL_EVENTS.find((event) => event.id === openId) ?? null;
+  // Running quests first, then the ones that start soonest.
+  const board = TRAVEL_EVENTS.map((event) => ({ event, state: eventState(event.window, now) })).sort(
+    (a, b) =>
+      (a.state.kind === "active" ? 0 : a.state.daysUntil) -
+      (b.state.kind === "active" ? 0 : b.state.daysUntil),
+  );
 
   return (
     <div className="mt-6 space-y-6">
@@ -141,8 +149,7 @@ export function QuestBoard({ journeys }: { journeys: SavedJourney[] | null }) {
             クエスト掲示板
           </div>
           <div className="grid gap-6 sm:grid-cols-2">
-            {TRAVEL_EVENTS.map((event, index) => {
-              const state = eventState(event.window, now);
+            {board.map(({ event, state }, index) => {
               const prog = progress.get(event.id);
               const isOpen = openId === event.id;
               const isAccepted = accepted.includes(event.id);
@@ -160,7 +167,7 @@ export function QuestBoard({ journeys }: { journeys: SavedJourney[] | null }) {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-[10px] font-black tracking-[0.3em] opacity-60">
-                        {state.kind === "active" ? "開催中" : "まもなく"}・{md(state.start)}〜{md(state.end)}
+                        {state.kind === "active" ? "開催中" : state.daysUntil <= SOON_DAYS ? "まもなく" : "次のシーズン"}・{md(state.start)}〜{md(state.end)}
                       </p>
                       <h3 className="mt-1 font-display text-xl font-bold">
                         {event.emoji} {event.title}
@@ -367,6 +374,9 @@ function QuestDetail({
               className="flex flex-col overflow-hidden rounded-2xl bg-white/70 shadow-[0_6px_14px_-10px_rgb(40_20_5/0.6)] dark:bg-white/80"
             >
               <div className="relative h-28 bg-[#e8dcc4]">
+                <span aria-hidden className="absolute inset-0 grid place-items-center text-4xl opacity-40">
+                  {event.emoji}
+                </span>
                 <SpotImage spot={spot} />
                 <span className={`absolute left-2 top-2 rounded-full px-2.5 py-1 text-[10px] font-black ${PEAK_STYLE[state]}`}>
                   {state === "off" ? "時期外" : event.peakLabels[state]}

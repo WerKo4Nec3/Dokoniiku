@@ -12,6 +12,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { plainJourney } from "@/lib/journey";
 import { notifyJourneysChanged } from "@/lib/journeyEvents";
 import { photoDataUrl, type CompressedPhoto } from "@/lib/image/compress";
 import type {
@@ -52,7 +53,7 @@ export async function upsertJourneyStatus(
   const snap = await getDoc(ref);
   const fields = { status, visited: status === "done", ...extra };
   if (snap.exists()) await updateDoc(ref, fields);
-  else await setDoc(ref, { ...journey, ...fields, savedAt: serverTimestamp() });
+  else await setDoc(ref, { ...plainJourney(journey), ...fields, savedAt: serverTimestamp() });
   notifyJourneysChanged();
 }
 

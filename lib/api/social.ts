@@ -1,6 +1,7 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -11,6 +12,7 @@ import {
   where,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { journeyForFriend } from "@/lib/journey";
 import { fixJourneyPhotos } from "@/lib/photos";
 import type { PublicStats } from "@/lib/publicStats";
 import type {
@@ -53,6 +55,9 @@ const STAT_KEYS = [
 export async function ensurePublicProfile(
   uid: string,
   base: TabibitoProfile & PublicStats,
+  // The profile in `base` is loaded and complete: what's empty there was
+  // emptied by its owner, so it goes from the public page too.
+  complete = false,
 ): Promise<PublicProfile | null> {
   if (!db) return null;
   const ref = doc(db, "profiles", uid);
@@ -64,8 +69,8 @@ export async function ensurePublicProfile(
     uid,
     friendCode: existing?.friendCode ?? makeFriendCode(),
     displayName: base.displayName ?? existing?.displayName,
-    bio: base.bio ?? existing?.bio,
-    avatarEmoji: base.avatarEmoji ?? existing?.avatarEmoji,
+    bio: base.bio ?? (complete ? undefined : existing?.bio),
+    avatarEmoji: base.avatarEmoji ?? (complete ? undefined : existing?.avatarEmoji),
     avatarColor: base.avatarColor ?? existing?.avatarColor,
     visitedCount: base.visitedCount ?? existing?.visitedCount ?? 0,
   };
@@ -75,7 +80,17 @@ export async function ensurePublicProfile(
     const value = base[key] ?? existing?.[key];
     if (value !== undefined) Object.assign(next, { [key]: value });
   }
-  await setDoc(ref, { ...next, updatedAt: serverTimestamp() }, { merge: true });
+  await setDoc(
+    ref,
+    {
+      ...next,
+      ...(complete
+        ? { bio: next.bio ?? deleteField(), avatarEmoji: next.avatarEmoji ?? deleteField() }
+        : {}),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
   return next;
 }
 
@@ -206,7 +221,7 @@ export async function shareCardWithFriend(
     toUid,
     fromName: fromName ?? null,
     friendshipId: friendshipIdFor(fromUid, toUid),
-    journey,
+    journey: journeyForFriend(journey),
     createdAt: serverTimestamp(),
   });
 }

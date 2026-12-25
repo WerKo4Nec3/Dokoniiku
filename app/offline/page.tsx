@@ -1,25 +1,19 @@
-import { Compass, RotateCcw } from "lucide-react";
-import Link from "next/link";
+import { RotateCcw } from "lucide-react";
 
 export default function OfflinePage() {
   return (
-    <section className="grid min-h-[calc(100vh-4rem)] place-items-center px-5 py-24 text-center">
-      <div className="max-w-md">
-        <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-forest text-white">
-          <Compass size={34} />
-        </span>
-        <h1 className="mt-7 text-3xl font-black">いまは電波が届かないようです</h1>
-        <p className="mt-4 leading-7 text-[color:var(--muted)]">
-          保存済みの旅は端末に残っています。接続が戻ったら、タビと新しい目的地を探しましょう。
-        </p>
-        <Link
-          href="/"
-          className="mt-7 inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-vermilion px-5 text-sm font-bold text-white"
-        >
-          <RotateCcw size={17} />
-          もう一度試す
-        </Link>
-      </div>
+    <section className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-md flex-col items-center justify-center px-6 pb-16 pt-24 text-center">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/mascot/map.png" alt="" className="w-40" />
+      <h1 className="mt-4 font-display text-2xl font-bold">いまは電波が届かないようです</h1>
+      <p className="mt-2 text-sm leading-7 text-[color:var(--muted)]">
+        接続が戻ったら、保存した旅もまた見られるよ。タビと新しい目的地を探しましょう。
+      </p>
+      {/* An empty href reloads the page that couldn't be opened, even when
+          this page's scripts aren't cached. */}
+      <a href="" className="btn-3d mt-6">
+        <RotateCcw size={16} /> もう一度試す
+      </a>
     </section>
   );
 }

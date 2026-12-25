@@ -58,7 +58,8 @@ export function FriendsPanel({
   onSaveShared,
 }: {
   uid: string;
-  profile: TabibitoProfile | null;
+  // undefined while loading.
+  profile: TabibitoProfile | null | undefined;
   fallbackName: string;
   // Your travel summary for your public profile; null while loading.
   stats: PublicStats | null;
@@ -100,6 +101,8 @@ export function FriendsPanel({
   }, []);
 
   useEffect(() => {
+    // Not before the profile is in: the fallback name would replace yours.
+    if (profile === undefined) return;
     let active = true;
     ensurePublicProfile(uid, {
       ...profile,
@@ -181,10 +184,10 @@ export function FriendsPanel({
 
   // A scanned invite link landed us here with ?add=CODE — send once.
   useEffect(() => {
-    if (!autoAddCode || autoAddDone.current) return;
+    if (!autoAddCode || autoAddDone.current || !me) return;
     autoAddDone.current = true;
     handleAddByCode(autoAddCode);
-  }, [autoAddCode, handleAddByCode]);
+  }, [autoAddCode, handleAddByCode, me]);
 
   // In-app QR scanner (Chrome/Android BarcodeDetector).
   useEffect(() => {

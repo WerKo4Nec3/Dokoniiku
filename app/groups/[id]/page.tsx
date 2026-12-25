@@ -97,7 +97,7 @@ export default function GroupPage({
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   const myName =
-    profile?.displayName?.trim() || user?.displayName || user?.email || "旅人";
+    profile?.displayName?.trim() || user?.displayName?.trim() || "旅人";
 
   const isMember = !!user && !!group && group.members.includes(user.uid);
   const isPublic = group?.visibility === "public";
