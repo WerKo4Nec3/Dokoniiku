@@ -968,6 +968,11 @@ export function JourneyExperience() {
       radiusKm: near?.radiusKm ?? Infinity,
     });
 
+    if (!candidates.length && places.provider === "mock") {
+      setFilterNotice(places.notice ?? null);
+      setStage("prefecture");
+      return null;
+    }
     if (!candidates.length) {
       const genre = selectedCategories.length ? "選んだジャンルの場所" : "候補";
       setFilterNotice(
@@ -2271,19 +2276,23 @@ export function JourneyExperience() {
                   className={`card-3d group overflow-hidden rounded-[20px] bg-[color:var(--surface)] text-left transition-colors hover:border-vermilion/60 ${difficultyFrameClass(difficulty)}`}
                 >
                   <div className="relative h-32 overflow-hidden bg-forest/10">
-                    {plan.destination.imageUrl ? (
+                    {/* The genre's painted scene: seen while the photo loads, or
+                        when there is none (or it fails to open). */}
+                    <CategoryArt
+                      category={plan.destination.categories[0] ?? "nature"}
+                      className="absolute inset-0 h-full w-full"
+                    />
+                    {plan.destination.imageUrl && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
+                        key={plan.destination.imageUrl}
                         src={plan.destination.imageUrl}
                         alt=""
                         loading="lazy"
-                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                      />
-                    ) : (
-                      // No photo anywhere: the genre's painted scene instead.
-                      <CategoryArt
-                        category={plan.destination.categories[0] ?? "nature"}
-                        className="h-full w-full transition duration-500 group-hover:scale-105"
+                        onError={(event) => {
+                          event.currentTarget.style.visibility = "hidden";
+                        }}
+                        className="relative h-full w-full object-cover transition duration-500 group-hover:scale-105"
                       />
                     )}
                     <DifficultyBadge
@@ -2495,6 +2504,12 @@ export function JourneyExperience() {
                       : []
                 }
                 alt={journey.destination.name}
+                placeholder={
+                  <CategoryArt
+                    category={journey.destination.categories[0] ?? "nature"}
+                    className="absolute inset-0 h-full w-full"
+                  />
+                }
                 fallback={
                   <>
                     <CategoryArt

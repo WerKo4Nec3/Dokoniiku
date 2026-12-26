@@ -14,6 +14,7 @@ export function ImageGallery({
   className = "",
   frameClass = "",
   fallback,
+  placeholder,
 }: {
   images: string[];
   alt: string;
@@ -21,6 +22,8 @@ export function ImageGallery({
   frameClass?: string;
   // Shown in the frame when there is no usable photo.
   fallback?: ReactNode;
+  // Behind the photo, until it has loaded.
+  placeholder?: ReactNode;
 }) {
   const sources = useMemo(
     () => [...new Set(images.map((u) => normalizePhotoUrl(u)).filter(Boolean))],
@@ -80,6 +83,8 @@ export function ImageGallery({
       <div
         className={`relative h-60 overflow-hidden rounded-[28px] sm:h-80 ${frameClass}`}
       >
+        {/* Seen while the photo is still loading. */}
+        {placeholder}
         <div
           key={current}
           className="absolute inset-0 bg-cover bg-center transition-opacity duration-300"

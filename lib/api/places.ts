@@ -32,10 +32,13 @@ type WikipediaGeoSearchResponse = {
 // Wikipedia's geosearch returns every nearby article (offices, hospitals,
 // stations, companies...). These patterns keep only article titles that
 // look like an actual sightseeing spot, and drop obvious non-attractions.
+//
+// Single characters count only at the end: 宮 anywhere would let in every
+// shop and office tower of 三宮, and 城 all of 城崎.
 const attractionPattern =
-  /城|神社|寺|庭園|公園|温泉|美術館|博物館|資料館|記念館|遺跡|古墳|滝|渓谷|岬|展望|タワー|灯台|神宮|大社|海岸|湖|橋|城跡|史跡|名所|遊園地|動物園|水族館|宮|院/;
+  /神社|神宮|大社|庭園|公園|温泉|美術館|博物館|資料館|記念館|科学館|ミュージアム|遺跡|古墳|渓谷|展望|海岸|城跡|城址|史跡|名所|遊園地|動物園|水族館|植物園|異人館|洋館|モスク|天主堂|大聖堂|(天満|八幡|東照|水天|天神|香椎|筥崎|離)宮$|(城|寺|院|園|滝|瀧|岬|湖|橋|灯台|タワー|教会|古墳群)$|^旧.+(邸|住宅)$/;
 const nonAttractionPattern =
-  /病院|大学|高校|高等学校|中等教育学校|中学校|小学校|学校|消防|市役所|区役所|警察|放送|テレビ|新聞|銀行|会社|店舗|モール|工場|発電所|気象台|農政局|市場|専門学校|学院|協会|局|本社|スタジアム|球場|停留場|バス停|ホール|劇場|ホテル|センター|駅$|町$|町・|村$|村 \(/;
+  /病院|大学|高校|高等学校|中等教育学校|中学校|小学校|学校|消防|市役所|区役所|警察|放送|テレビ|新聞|銀行|会社|店舗|モール|工場|発電所|気象台|農政局|市場|専門学校|学院|協会|局|本社|スタジアム|球場|停留場|バス停|ホール|劇場|ホテル|センター|ビル$|店$|議院|少年院|人事院|学園|幼稚園|保育園|こども園|駅$|町$|町・|村$|村 \(/;
 
 // Administrative areas / lists that slip into category searches but are not
 // a concrete place to visit (whole cities, towns, villages, regions...).
@@ -398,7 +401,15 @@ async function loadAttractions(
     // Wikipedia is unreachable: the OpenStreetMap places the app ships with
     // still make a real choice. Not cached, so the next try asks again.
     const local = await loadLocalPlaces(prefecture, categories, near).catch(() => []);
-    if (local.length || near) return { data: local, provider: "live" };
+    if (local.length) return { data: local, provider: "live" };
+    // A demo place would ignore the chosen genre or reach: say so instead.
+    if (categories.length || near) {
+      return {
+        data: [],
+        provider: "mock",
+        notice: "観光情報に接続できませんでした。少し待ってから、もう一度試してね。",
+      };
+    }
     return {
       data: [getFallback(prefecture)],
       provider: "mock",

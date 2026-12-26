@@ -109,16 +109,19 @@ const NOT_A_PLACE =
 
 // Sights (Wikipedia articles) within ~1.5km: shrines, temples, castles,
 // parks, museums… Wikipedia also has articles on every station, school and
-// company around, which aren't somewhere you'd check in.
-export async function nearbyNotable(lat: number, lon: number): Promise<NearbyPlace[]> {
+// company around, which aren't somewhere you'd check in. Null when Wikipedia
+// can't be reached (not the same as "nothing here").
+export async function nearbyNotable(lat: number, lon: number): Promise<NearbyPlace[] | null> {
   try {
     const response = await fetch(
-      `https://ja.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${lat}%7C${lon}&gsradius=${PLACE_LOOKUP_M}&gslimit=100&format=json&origin=*`,
+      `https://ja.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${lat}%7C${lon}&gsradius=${PLACE_LOOKUP_M}&gslimit=500&format=json&origin=*`,
     );
     const data = (await response.json()) as {
       query?: { geosearch?: { pageid: number; title: string; lat: number; lon: number; dist: number }[] };
     };
-    return (data.query?.geosearch ?? [])
+    // Overloaded, it answers 200 with an error inside.
+    if (!data.query?.geosearch) return null;
+    return data.query.geosearch
       .filter((item) => {
         const name = item.title.replace(/\s*\(.*\)$/, "");
         return isLikelyAttraction(name) && !NOT_A_PLACE.test(name);
@@ -126,7 +129,7 @@ export async function nearbyNotable(lat: number, lon: number): Promise<NearbyPla
       .slice(0, 12)
       .map((item) => ({ pageid: item.pageid, title: item.title, lat: item.lat, lon: item.lon, distM: item.dist }));
   } catch {
-    return [];
+    return null;
   }
 }
 

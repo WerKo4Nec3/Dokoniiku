@@ -41,7 +41,11 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Closed for good (mappers often leave a note in the name instead).
 const isClosed = (name, tags) =>
-  /閉館|休業|廃業|閉業/.test(name) || Boolean(tags["disused:amenity"] || tags.disused);
+  /閉館|閉鎖|休業|廃業|閉業|廃墟/.test(name) || Boolean(tags["disused:amenity"] || tags.disused);
+
+// Things next to a sight, or sold there, tagged as if they were one.
+const NOT_A_SIGHT =
+  /弁当[(（]|自販機|看板|案内板|案内図|(チケット売場|券売所|受付|駐車ゾーン|第[一二三四五六七八九十0-9０-９]+駐車場|直売センター)$/;
 
 const ONSEN_TYPES = new Set(["onsen", "hot_spring", "thermal"]);
 
@@ -102,7 +106,7 @@ const LAYERS = {
       const name = cleanName(tags["name:ja"] ?? tags.name ?? "");
       const wiki = Boolean(tags.wikipedia);
       if (name.length < 3 || isClosed(name, tags) || tags.access === "private") return null;
-      if (GENERIC_SIGHT.test(name) || /飛行場|航空/.test(name)) return null;
+      if (GENERIC_SIGHT.test(name) || NOT_A_SIGHT.test(name) || /飛行場|航空/.test(name)) return null;
       if (tags.waterway === "waterfall" || tags.natural === "waterfall") {
         // "一ノ滝" or "三のツボ" is one tier of a bigger fall, not a destination.
         return /^第?[一二三四五六七八九十0-9０-９]+[のノ]?(滝|瀧|ツボ|壺)$/.test(name) ? null : ["nature"];

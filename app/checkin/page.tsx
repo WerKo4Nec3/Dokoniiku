@@ -53,6 +53,7 @@ export default function CheckInPage() {
   const start = parseStartPointSnapshot(startSnapshot) ?? DEFAULT_START;
   const [position, setPosition] = useState<Position | null>(null);
   const [places, setPlaces] = useState<NearbyPlace[]>([]);
+  const [placesFailed, setPlacesFailed] = useState(false);
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -67,7 +68,9 @@ export default function CheckInPage() {
       const pos = await locate();
       setPosition(pos);
       setNow(new Date());
-      setPlaces(await nearbyNotable(pos.lat, pos.lon));
+      const found = await nearbyNotable(pos.lat, pos.lon);
+      setPlaces(found ?? []);
+      setPlacesFailed(!found);
     } catch (err) {
       setError(err instanceof Error ? err.message : "現在地を取得できませんでした。");
     } finally {
@@ -221,8 +224,11 @@ export default function CheckInPage() {
                 <h2 className="text-sm font-black">ここにいる！</h2>
                 {candidates.here.length === 0 ? (
                   <p className="mt-2 text-sm leading-6 text-[color:var(--muted)]">
-                    すぐそばに、チェックインできる場所はないみたい。神社やお城、公園などに着いたら、
-                    もう一度さがしてね。
+                    {locating
+                      ? "近くの名所をさがしているよ…"
+                      : placesFailed
+                        ? "近くの名所の情報に接続できませんでした。少し待ってから、もう一度さがしてね。"
+                        : "すぐそばに、チェックインできる場所はないみたい。神社やお城、公園などに着いたら、もう一度さがしてね。"}
                   </p>
                 ) : (
                   <ul className="mt-3 space-y-2">
